@@ -18,6 +18,7 @@ import {
   Target,
   Star
 } from 'lucide-react';
+import { Analytics } from '@vercel/analytics/react';
 
 // --- Components ---
 
@@ -474,6 +475,7 @@ export default function App() {
 
       {/* --- Modal --- */}
       <QuizModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
+      <Analytics />
     </div>
   );
 }
