@@ -24,7 +24,7 @@ import {
 const Marquee = () => {
   const logos = ["SaaSFlow", "ECOMMATE", "FintechX", "Health+", "EduTech", "SaaSFlow", "ECOMMATE", "FintechX", "Health+", "EduTech"];
   return (
-    <div className="w-full overflow-hidden py-12 opacity-30">
+    <div className="w-full overflow-hidden py-12 opacity-30 select-none pointer-events-none">
       <div className="animate-marquee">
         {logos.map((logo, i) => (
           <span key={i} className="mx-12 text-2xl font-display font-bold tracking-widest uppercase">
@@ -33,6 +33,147 @@ const Marquee = () => {
         ))}
       </div>
     </div>
+  );
+};
+
+const FloatingElement = ({ children, className, delay = 0 }: { children: React.ReactNode, className?: string, delay?: number }) => {
+  return (
+    <motion.div
+      drag
+      dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }}
+      dragElastic={0.8}
+      initial={{ y: 0 }}
+      animate={{ 
+        y: [0, -15, 0],
+        rotate: [0, 2, -2, 0]
+      }}
+      transition={{ 
+        duration: 5 + Math.random() * 2, 
+        repeat: Infinity, 
+        ease: "easeInOut",
+        delay 
+      }}
+      className={`cursor-grab active:cursor-grabbing ${className}`}
+    >
+      {children}
+    </motion.div>
+  );
+};
+
+const CarbonCanvas = () => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let animationFrameId: number;
+    let particles: Particle[] = [];
+    const particleCount = 100;
+    let mouse = { x: -1000, y: -1000 };
+
+    class Particle {
+      x: number;
+      y: number;
+      size: number;
+      speedX: number;
+      speedY: number;
+      opacity: number;
+      color: string;
+
+      constructor() {
+        this.x = Math.random() * canvas!.width;
+        this.y = Math.random() * canvas!.height;
+        this.size = Math.random() * 2 + 0.5;
+        this.speedX = (Math.random() - 0.5) * 0.5;
+        this.speedY = (Math.random() - 0.5) * 0.5;
+        this.opacity = Math.random() * 0.5 + 0.2;
+        // Some particles are neon green, most are zinc/white
+        const rand = Math.random();
+        if (rand > 0.9) this.color = `rgba(57, 255, 20, ${this.opacity})`;
+        else if (rand > 0.7) this.color = `rgba(255, 255, 255, ${this.opacity})`;
+        else this.color = `rgba(161, 161, 170, ${this.opacity})`;
+      }
+
+      update() {
+        this.x += this.speedX;
+        this.y += this.speedY;
+
+        // Wrap around screen
+        if (this.x > canvas!.width) this.x = 0;
+        else if (this.x < 0) this.x = canvas!.width;
+        if (this.y > canvas!.height) this.y = 0;
+        else if (this.y < 0) this.y = canvas!.height;
+
+        // Mouse interaction
+        const dx = mouse.x - this.x;
+        const dy = mouse.y - this.y;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        if (distance < 150) {
+          const force = (150 - distance) / 150;
+          this.x -= dx * force * 0.02;
+          this.y -= dy * force * 0.02;
+        }
+      }
+
+      draw() {
+        if (!ctx) return;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.fillStyle = this.color;
+        ctx.fill();
+      }
+    }
+
+    const init = () => {
+      particles = [];
+      for (let i = 0; i < particleCount; i++) {
+        particles.push(new Particle());
+      }
+    };
+
+    const resize = () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      init();
+    };
+
+    const handleMouseMove = (e: MouseEvent) => {
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+    };
+
+    window.addEventListener('resize', resize);
+    window.addEventListener('mousemove', handleMouseMove);
+    resize();
+
+    const animate = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      particles.forEach(p => {
+        p.update();
+        p.draw();
+      });
+      animationFrameId = requestAnimationFrame(animate);
+    };
+
+    animate();
+
+    return () => {
+      window.removeEventListener('resize', resize);
+      window.removeEventListener('mousemove', handleMouseMove);
+      cancelAnimationFrame(animationFrameId);
+    };
+  }, []);
+
+  return (
+    <canvas 
+      ref={canvasRef} 
+      className="fixed inset-0 pointer-events-none z-0 opacity-60"
+      style={{ mixBlendMode: 'screen' }}
+    />
   );
 };
 
@@ -271,11 +412,41 @@ const QuizModal = ({ isOpen, onClose }: { isOpen: boolean, onClose: () => void }
 
 export default function App() {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      setMousePos({
+        x: (e.clientX / window.innerWidth - 0.5) * 20,
+        y: (e.clientY / window.innerHeight - 0.5) * 20,
+      });
+    };
+    window.addEventListener('mousemove', handleMouseMove);
+    return () => window.removeEventListener('mousemove', handleMouseMove);
+  }, []);
 
   const openModal = () => setIsModalOpen(true);
 
   return (
     <div className="min-h-screen selection:bg-neon-green selection:text-black">
+      <CarbonCanvas />
+      
+      {/* Background Glows */}
+      <div className="fixed inset-0 pointer-events-none -z-10 overflow-hidden">
+        <div className="absolute top-1/4 left-1/4 w-[500px] h-[500px] bg-neon-green/5 blur-[180px] rounded-full" />
+        <div className="absolute bottom-1/4 right-1/4 w-[500px] h-[500px] bg-neon-green/5 blur-[180px] rounded-full" />
+      </div>
+      
+      {/* Mouse Glow */}
+      <motion.div 
+        className="fixed w-[600px] h-[600px] bg-neon-green/5 blur-[120px] rounded-full pointer-events-none -z-10"
+        animate={{ 
+          x: mousePos.x * 50 + (window.innerWidth / 2) - 300,
+          y: mousePos.y * 50 + (window.innerHeight / 2) - 300
+        }}
+        transition={{ type: "spring", damping: 30, stiffness: 50 }}
+      />
+
       {/* --- Header / Nav --- */}
       <nav className="fixed top-0 left-0 right-0 z-40 bg-deep-black/80 backdrop-blur-md border-bottom border-white/5">
         <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
@@ -293,12 +464,14 @@ export default function App() {
 
       {/* --- Hero Section --- */}
       <section className="relative pt-40 pb-20 px-6 overflow-hidden">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-4xl h-[500px] bg-neon-green/10 blur-[120px] rounded-full -z-10"></div>
-        
-        <div className="max-w-4xl mx-auto text-center space-y-8">
+        <div className="max-w-4xl mx-auto text-center space-y-8 relative z-10">
           <motion.h1 
             initial={{ y: 20, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
+            animate={{ 
+              y: mousePos.y * -0.5,
+              x: mousePos.x * -0.5,
+              opacity: 1 
+            }}
             className="text-5xl md:text-7xl font-display font-bold leading-[1.1] tracking-tight"
           >
             Hacemos que tus anuncios funcionen para que <span className="text-neon-green">vendas mucho más.</span>
@@ -306,7 +479,11 @@ export default function App() {
           
           <motion.p 
             initial={{ y: 20, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
+            animate={{ 
+              y: mousePos.y * -0.3,
+              x: mousePos.x * -0.3,
+              opacity: 1 
+            }}
             transition={{ delay: 0.1 }}
             className="text-lg md:text-xl text-white/60 max-w-2xl mx-auto leading-relaxed"
           >
@@ -315,16 +492,33 @@ export default function App() {
 
           <motion.div
             initial={{ y: 20, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
+            animate={{ 
+              y: mousePos.y * -0.2,
+              x: mousePos.x * -0.2,
+              opacity: 1 
+            }}
             transition={{ delay: 0.2 }}
           >
             <button 
               onClick={openModal}
-              className="animate-heartbeat bg-neon-green text-black px-10 py-5 rounded-2xl font-bold text-xl hover:shadow-[0_0_40px_rgba(57,255,20,0.4)] transition-all"
+              className="animate-heartbeat bg-neon-green text-black px-10 py-5 rounded-2xl font-bold text-xl hover:shadow-[0_0_40px_rgba(57,255,20,0.4)] transition-all relative z-20"
             >
               Quiero mi video-auditoría gratis
             </button>
           </motion.div>
+        </div>
+
+        {/* Floating Decorative Elements */}
+        <div className="absolute inset-0 pointer-events-none">
+          <FloatingElement className="absolute top-1/4 left-[10%] text-neon-green/20" delay={0}>
+            <Zap size={64} />
+          </FloatingElement>
+          <FloatingElement className="absolute bottom-1/3 right-[15%] text-neon-green/20" delay={1}>
+            <TrendingUp size={80} />
+          </FloatingElement>
+          <FloatingElement className="absolute top-1/3 right-[10%] text-neon-green/20" delay={2}>
+            <Target size={50} />
+          </FloatingElement>
         </div>
 
         <Marquee />
@@ -361,9 +555,15 @@ export default function App() {
                 whileInView={{ y: 0, opacity: 1 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.1 }}
-                className="glass-card"
+                animate={{ 
+                  y: mousePos.y * (i + 1) * -0.2,
+                  x: mousePos.x * (i + 1) * -0.2,
+                }}
+                className="glass-card group"
               >
-                {card.icon}
+                <div className="transition-transform duration-500 group-hover:scale-110 group-hover:rotate-3">
+                  {card.icon}
+                </div>
                 <h3 className="text-xl font-bold mb-3">{card.title}</h3>
                 <p className="text-white/50 leading-relaxed">{card.desc}</p>
               </motion.div>
